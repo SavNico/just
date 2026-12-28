@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -52,31 +51,6 @@ func expandTilde(path string) string {
 		}
 	}
 	return path
-}
-
-func loadConfig(path string) (Config, error) {
-	var cfg Config
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return cfg, nil
-		}
-		return cfg, err
-	}
-	err = json.Unmarshal(data, &cfg)
-	return cfg, err
-}
-
-func saveConfig(path string, cfg Config) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, 0644)
 }
 
 var (
@@ -143,6 +117,7 @@ type sessionState int
 const (
 	stateMenu sessionState = iota
 	stateList
+	stateConfirmDelete
 	stateAddSaveLocation
 	stateAddPathInput
 	stateAddCommandInput
@@ -162,6 +137,7 @@ type model struct {
 	saveLocCursor int
 	listCursor    int
 	commands      []CommandInfo
+	lastDelete    *deletion
 	commandToRun  string
 	width         int
 
@@ -222,6 +198,42 @@ func (m model) startEditing(cmd CommandInfo) (model, tea.Cmd) {
 	m.textInput.Prompt = lipgloss.NewStyle().Foreground(cyan).Bold(true).Render("Directory Path ❯ ")
 	m.textInput.Focus()
 	return m, textinput.Blink
+}
+
+func (m *model) showCommands(cfg Config) {
+	m.commands = cfg.Commands
+	sort.Slice(m.commands, func(i, j int) bool {
+		return m.commands[i].Title < m.commands[j].Title
+	})
+	m.listCursor = max(0, min(m.listCursor, len(m.commands)-1))
+}
+
+// Merge only the selected change into the current file, never a stale list.
+func (m *model) applyDeletion(undo bool) error {
+	path, err := getGlobalConfigPath()
+	if err != nil {
+		return err
+	}
+	cfg, err := loadConfig(path)
+	if err != nil {
+		return err
+	}
+	var removed *deletion
+	if undo {
+		err = m.lastDelete.restore(&cfg)
+	} else {
+		selected := m.commands[m.listCursor]
+		removed, err = cfg.deleteAlias(selected.Title, &selected)
+	}
+	if err != nil {
+		return err
+	}
+	if err := saveConfig(path, cfg); err != nil {
+		return err
+	}
+	m.lastDelete = removed
+	m.showCommands(cfg)
+	return nil
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -286,15 +298,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 
 					globalPath, err := getGlobalConfigPath()
-					if err == nil {
-						cfg, err := loadConfig(globalPath)
-						if err == nil {
-							m.commands = cfg.Commands
-							sort.Slice(m.commands, func(i, j int) bool {
-								return m.commands[i].Title < m.commands[j].Title
-							})
-						}
+					if err != nil {
+						m.err = err
+						return m, nil
 					}
+					cfg, err := loadConfig(globalPath)
+					if err != nil {
+						m.err = err
+						return m, nil
+					}
+					m.showCommands(cfg)
 					return m, nil
 				}
 			}
@@ -320,34 +333,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						m.commandToRun = m.commands[m.listCursor].Title
 						return m, tea.Quit
 					case modeDelete:
-						// Delete command
-						titleToDelete := m.commands[m.listCursor].Title
-						globalPath, _ := getGlobalConfigPath()
-						cfg, err := loadConfig(globalPath)
-						if err == nil {
-							var newCmds []CommandInfo
-							for _, cmd := range cfg.Commands {
-								if cmd.Title != titleToDelete {
-									newCmds = append(newCmds, cmd)
-								}
-							}
-							cfg.Commands = newCmds
-							err = saveConfig(globalPath, cfg)
-							if err == nil {
-								m.commands = newCmds
-								sort.Slice(m.commands, func(i, j int) bool {
-									return m.commands[i].Title < m.commands[j].Title
-								})
-								if m.listCursor >= len(m.commands) {
-									m.listCursor = len(m.commands) - 1
-								}
-								if m.listCursor < 0 {
-									m.listCursor = 0
-								}
-							} else {
-								m.err = err
-							}
-						}
+						m.state = stateConfirmDelete
 					case modeEdit:
 						return m.startEditing(m.commands[m.listCursor])
 					}
@@ -359,39 +345,27 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 				}
 			case "d", "x":
-				// Allow d or x as alternative deletion shortcut
-				if len(m.commands) > 0 && m.listCursor >= 0 && m.listCursor < len(m.commands) {
-					titleToDelete := m.commands[m.listCursor].Title
-					globalPath, _ := getGlobalConfigPath()
-					cfg, err := loadConfig(globalPath)
-					if err == nil {
-						var newCmds []CommandInfo
-						for _, cmd := range cfg.Commands {
-							if cmd.Title != titleToDelete {
-								newCmds = append(newCmds, cmd)
-							}
-						}
-						cfg.Commands = newCmds
-						err = saveConfig(globalPath, cfg)
-						if err == nil {
-							m.commands = newCmds
-							sort.Slice(m.commands, func(i, j int) bool {
-								return m.commands[i].Title < m.commands[j].Title
-							})
-							if m.listCursor >= len(m.commands) {
-								m.listCursor = len(m.commands) - 1
-							}
-							if m.listCursor < 0 {
-								m.listCursor = 0
-							}
-						} else {
-							m.err = err
-						}
-					}
+				if m.listCursor >= 0 && m.listCursor < len(m.commands) {
+					m.state = stateConfirmDelete
+				}
+			case "u":
+				if m.lastDelete != nil {
+					m.err = m.applyDeletion(true)
 				}
 			case "esc", "q":
 				m.state = stateMenu
 				return m, nil
+			}
+		}
+
+	case stateConfirmDelete:
+		if key, ok := msg.(tea.KeyMsg); ok {
+			switch key.String() {
+			case "y", "Y":
+				m.err = m.applyDeletion(false)
+				m.state = stateList
+			case "n", "N", "esc", "q":
+				m.state = stateList
 			}
 		}
 
@@ -669,14 +643,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if strings.Contains(val, " ") || val == "" {
 					return m, nil
 				}
-				if val != m.editingOriginalTitle {
-					for _, cmd := range m.commands {
-						if cmd.Title == val {
-							m.err = fmt.Errorf("alias '%s' is already in use by another command", val)
-							return m, nil
-						}
-					}
-				}
 				m.editTitle = val
 				m.state = stateEditDescInput
 				m.textInput.SetValue(m.editDesc)
@@ -714,26 +680,20 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 
-				found := false
-				for i, cmd := range cfg.Commands {
-					if cmd.Title == m.editingOriginalTitle {
-						cfg.Commands[i] = CommandInfo{
-							Title:       m.editTitle,
-							Command:     m.editCommand,
-							Description: m.editDesc,
-							Directory:   m.editDirectory,
-						}
-						found = true
-						break
-					}
+				i := cfg.index(m.editingOriginalTitle)
+				if i < 0 {
+					m.err = fmt.Errorf("command '%s' not found", m.editingOriginalTitle)
+					return m, nil
 				}
-				if !found {
-					cfg.Commands = append(cfg.Commands, CommandInfo{
-						Title:       m.editTitle,
-						Command:     m.editCommand,
-						Description: m.editDesc,
-						Directory:   m.editDirectory,
-					})
+				if m.editTitle != m.editingOriginalTitle && cfg.index(m.editTitle) >= 0 {
+					m.err = fmt.Errorf("alias '%s' is already in use by another command", m.editTitle)
+					return m, nil
+				}
+				cfg.Commands[i] = CommandInfo{
+					Title:       m.editTitle,
+					Command:     m.editCommand,
+					Description: m.editDesc,
+					Directory:   m.editDirectory,
 				}
 
 				err = saveConfig(globalPath, cfg)
@@ -742,11 +702,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 
-				m.commands = cfg.Commands
-				sort.Slice(m.commands, func(i, j int) bool {
-					return m.commands[i].Title < m.commands[j].Title
-				})
-
+				m.showCommands(cfg)
 				m.editSaved = true
 
 				if m.fromCLI {
@@ -793,33 +749,25 @@ func (m model) View() string {
 			footer = footerStyleCopy.Render("Use ↑/↓ or j/k to navigate. Press Enter to select.")
 
 		case stateList:
-			tableStr, err := formatCommandsTable(m.listCursor, m.width)
-			if err != nil {
-				content = lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Bold(true).Render(fmt.Sprintf("Error loading table: %v", err))
-			} else {
-				var header string
-				switch m.listMode {
-				case modeList:
-					header = sectionHeaderStyle.Render("REGISTERED COMMANDS (Select command to run):")
-				case modeDelete:
-					header = sectionHeaderStyle.Render("DELETE COMMAND (Select command to delete):")
-				default:
-					header = sectionHeaderStyle.Render("EDIT COMMAND (Select command to edit):")
-				}
-				content = lipgloss.JoinVertical(
-					lipgloss.Left,
-					header,
-					tableStr,
-				)
-			}
+			header, action := "REGISTERED COMMANDS", "Enter run · e edit · d/x delete"
 			switch m.listMode {
-			case modeList:
-				footer = footerStyleCopy.Render("Use ↑/↓ or j/k to navigate. Press Enter to run, 'e' to edit, Esc or 'q' to return.")
 			case modeDelete:
-				footer = footerStyleCopy.Render("Use ↑/↓ or j/k to navigate. Press Enter to delete, Esc or 'q' to return.")
-			default:
-				footer = footerStyleCopy.Render("Use ↑/↓ or j/k to navigate. Press Enter or 'e' to edit, Esc or 'q' to return.")
+				header, action = "DELETE COMMAND", "Enter/d/x delete"
+			case modeEdit:
+				header, action = "EDIT COMMAND", "Enter/e edit · d/x delete"
 			}
+			content = lipgloss.JoinVertical(lipgloss.Left,
+				sectionHeaderStyle.Render(header),
+				renderCommandsTable(m.commands, m.listCursor, m.width),
+			)
+			if m.lastDelete != nil {
+				action += " · u undo"
+			}
+			footer = footerStyleCopy.Render("↑/↓ j/k move · " + action + " · Esc/q back")
+
+		case stateConfirmDelete:
+			content = sectionHeaderStyle.Copy().Width(m.width - 4).Render(fmt.Sprintf("Delete %q?", m.commands[m.listCursor].Title))
+			footer = footerStyleCopy.Render("y confirm · n/Esc cancel")
 
 		case stateAddSaveLocation:
 			var lines []string
@@ -1046,7 +994,7 @@ func getHelpContent(w int) string {
 		renderOptionRow("-v, --version", "Show version information", availWidth),
 		renderOptionRow("-l, --list", "List all registered commands in a table", availWidth),
 		renderOptionRow("-e, --edit", "Edit a command by alias", availWidth),
-		renderOptionRow("-d, --delete", "Delete a command by alias", availWidth),
+		renderOptionRow("-d, --delete", "Delete by alias without prompting", availWidth),
 		renderOptionRow("--completion <shell>", "Generate shell completion script (powershell, zsh, bash, fish)", availWidth),
 	}, "\n")
 
@@ -1145,13 +1093,16 @@ func formatCommandsTable(selectedIdx int, termWidth int) (string, error) {
 		return "", err
 	}
 	commands := cfg.Commands
-	if len(commands) == 0 {
-		return "No commands registered yet.\n", nil
-	}
-
 	sort.Slice(commands, func(i, j int) bool {
 		return commands[i].Title < commands[j].Title
 	})
+	return renderCommandsTable(commands, selectedIdx, termWidth), nil
+}
+
+func renderCommandsTable(commands []CommandInfo, selectedIdx int, termWidth int) string {
+	if len(commands) == 0 {
+		return "No commands registered yet.\n"
+	}
 
 	// Calculate column widths based on content size
 	wTitle := 5 // length of "ALIAS"
@@ -1299,7 +1250,7 @@ func formatCommandsTable(selectedIdx int, termWidth int) (string, error) {
 	}
 	sb.WriteString(botBorder)
 
-	return sb.String(), nil
+	return sb.String()
 }
 
 func listCommands() {
@@ -1373,22 +1324,11 @@ func deleteCommand(title string) {
 		os.Exit(1)
 	}
 
-	found := false
-	var newCmds []CommandInfo
-	for _, cmd := range cfg.Commands {
-		if cmd.Title == title {
-			found = true
-		} else {
-			newCmds = append(newCmds, cmd)
-		}
-	}
-
-	if !found {
-		fmt.Printf("Error: command '%s' not found.\n", title)
+	if _, err := cfg.deleteAlias(title, nil); err != nil {
+		fmt.Printf("Error: %v.\n", err)
 		os.Exit(1)
 	}
 
-	cfg.Commands = newCmds
 	err = saveConfig(globalPath, cfg)
 	if err != nil {
 		fmt.Printf("Error saving config: %v\n", err)
@@ -1796,11 +1736,13 @@ func formatAliasesCompletion(cfg Config) string {
 func completeAliases() {
 	globalPath, err := getGlobalConfigPath()
 	if err != nil {
-		return
+		fmt.Fprintf(os.Stderr, "Error getting config path: %v\n", err)
+		os.Exit(1)
 	}
 	cfg, err := loadConfig(globalPath)
 	if err != nil {
-		return
+		fmt.Fprintf(os.Stderr, "Error loading config: %v\n", err)
+		os.Exit(1)
 	}
 	fmt.Print(formatAliasesCompletion(cfg))
 }

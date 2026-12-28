@@ -67,6 +67,8 @@ sudo mv just /usr/local/bin/
    just <alias> [extra args...]
    ```
 
+In any command list, press `d` or `x` to request deletion (`Enter` also works in **Delete Command**). Check the alias, then press `y` to confirm or `n`/`Esc` to cancel. Press `u` in a list to undo the most recent deletion once during this TUI session, even if the list is empty. Undo keeps other edits and refuses to overwrite a reused alias. The CLI flags `-d` and `--delete` still delete immediately without prompting.
+
 The saved command is a shell script, so pipes, redirects, and variable expansion still work. `just` passes extra arguments as literal values to the final command, before any trailing `#` comment. This applies both when running directly and when delegating to a parent shell through `JUST_RUN_FILE`.
 
 Quote arguments in your own shell to prevent expansion before `just` receives them. For example, if `show` is saved as `printf '<%s>\n'` on macOS or Linux:
@@ -97,7 +99,7 @@ OPTIONS
   -v, --version             Show version information
   -l, --list                List all registered commands in a table
   -e, --edit                Edit a command by alias
-  -d, --delete              Delete a command by alias
+  -d, --delete              Delete by alias without prompting
   --completion <shell>      Generate shell completion script (powershell, zsh, bash, fish)
 ```
 
@@ -155,6 +157,8 @@ just --completion fish | source
 
 Your commands are saved in:
 `~/.config/just/just.json`
+
+Each save replaces the file atomically and keeps the previous version in `just.json.bak` alongside it. Both are written with private permissions (`0600` on Unix). If the current file is invalid or the backup fails, `just` reports the error and leaves the original in place. Fix the JSON or restore a known-good backup before retrying.
 
 Example file format:
 ```json
