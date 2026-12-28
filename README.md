@@ -67,7 +67,9 @@ sudo mv just /usr/local/bin/
    just <alias> [extra args...]
    ```
 
-In any command list, press `d` or `x` to request deletion (`Enter` also works in **Delete Command**). Check the alias, then press `y` to confirm or `n`/`Esc` to cancel. Press `u` in a list to undo the most recent deletion once during this TUI session, even if the list is empty. Undo keeps other edits and refuses to overwrite a reused alias. The CLI flags `-d` and `--delete` still delete immediately without prompting.
+Run **`just -s`** (`just --search`) or select **Search Commands** in the menu. Type letters in order, ignoring case: `dpl` matches `deploy`. Search ranks alias matches first, then matches in the description or command. Use **↑/↓** to preview the command and working directory, **Enter** to run it, or **Esc** to cancel. **Ctrl+E** opens the editor and **Ctrl+Y** copies the saved command to the system clipboard without running it.
+
+In the list, edit, and delete menus, press `d` or `x` to request deletion (`Enter` also works in **Delete Command**). Check the alias, then press `y` to confirm or `n`/`Esc` to cancel. Press `u` in a list to undo the most recent deletion once during this TUI session, even if the list is empty. Undo keeps other edits and refuses to overwrite a reused alias. The CLI flags `-d` and `--delete` still delete immediately without prompting.
 
 The saved command is a shell script, so pipes, redirects, and variable expansion still work. `just` passes extra arguments as literal values to the final command, before any trailing `#` comment. This applies both when running directly and when delegating to a parent shell through `JUST_RUN_FILE`.
 
@@ -90,6 +92,7 @@ USAGE
   just <alias> [args...]    Run a registered command by its alias
   just [options]            Open the interactive TUI management panel
   just -l                   List all registered commands in a table
+  just -s                   Open interactive command search
   just -e <alias>           Edit a registered command by its alias
   just -d <alias>           Delete a registered command by its alias
   just --completion <shell> Generate shell completion script
@@ -98,6 +101,7 @@ OPTIONS
   -h, --help                Show the CLI help menu
   -v, --version             Show version information
   -l, --list                List all registered commands in a table
+  -s, --search              Search saved commands interactively
   -e, --edit                Edit a command by alias
   -d, --delete              Delete by alias without prompting
   --completion <shell>      Generate shell completion script (powershell, zsh, bash, fish)

@@ -44,6 +44,26 @@ func TestConfigConsumers(t *testing.T) {
 	}
 }
 
+func TestSearchConfigError(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs CLI subprocesses")
+	}
+	path := testutil.SeedCommands(t, build)
+	if err := os.WriteFile(path, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("JUST_TEST_CLI", "1")
+	for _, flag := range []string{"-s", "--search"} {
+		t.Run(flag, func(t *testing.T) {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestRunnerCLI$", "--", flag)
+			checkRunnerOutput(t, cmd, 1, "Error starting TUI: unexpected end of JSON input\n")
+			if testutil.ReadFile(t, path) != "{" {
+				t.Fatal("search changed invalid config")
+			}
+		})
+	}
+}
+
 func TestDeleteCLI(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs CLI subprocess")

@@ -15,7 +15,7 @@ func TestInitialModel(t *testing.T) {
 		t.Errorf("expected initial state stateMenu (%d), got %d", stateMenu, m.state)
 	}
 
-	expectedChoices := []string{"Add Command", "Edit Command", "List Commands", "Delete Command", "Exit"}
+	expectedChoices := []string{"Add Command", "Edit Command", "List Commands", "Delete Command", "Search Commands", "Exit"}
 	if len(m.choices) != len(expectedChoices) {
 		t.Fatalf("expected %d choices, got %d", len(expectedChoices), len(m.choices))
 	}

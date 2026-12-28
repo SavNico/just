@@ -21,6 +21,8 @@ _just_completion() {
         '--version:Show version information'
         '-l:List all registered commands in a table'
         '--list:List all registered commands in a table'
+        '-s:Search saved commands interactively'
+        '--search:Search saved commands interactively'
         '-e:Edit a command by alias'
         '--edit:Edit a command by alias'
         '-d:Delete a command by alias'
@@ -84,7 +86,7 @@ const bashCompletion = `_just_completion() {
         cword=$COMP_CWORD
     fi
 
-    local options="-h --help -v --version -l --list -e --edit -d --delete --completion"
+    local options="-h --help -v --version -l --list -s --search -e --edit -d --delete --completion"
 
     if [[ $cword -eq 1 ]]; then
         local aliases=$(just __complete 2>/dev/null | cut -f1)
@@ -112,6 +114,7 @@ complete -c just -f
 complete -c just -s h -l help -d 'Show this help menu'
 complete -c just -s v -l version -d 'Show version information'
 complete -c just -s l -l list -d 'List all registered commands in a table'
+complete -c just -s s -l search -d 'Search saved commands interactively'
 complete -c just -s e -l edit -d 'Edit a command by alias' -r -a '(just __complete 2>/dev/null | cut -f1)'
 complete -c just -s d -l delete -d 'Delete a command by alias' -r -a '(just __complete 2>/dev/null | cut -f1)'
 complete -c just -l completion -d 'Generate shell completion script' -r -a 'powershell zsh bash fish'
@@ -130,6 +133,8 @@ const powershellCompletion = `Register-ArgumentCompleter -Native -CommandName @(
         @{ Text = '--version'; Desc = 'Show version information' }
         @{ Text = '-l'; Desc = 'List all registered commands in a table' }
         @{ Text = '--list'; Desc = 'List all registered commands in a table' }
+        @{ Text = '-s'; Desc = 'Search saved commands interactively' }
+        @{ Text = '--search'; Desc = 'Search saved commands interactively' }
         @{ Text = '-e'; Desc = 'Edit a command by alias' }
         @{ Text = '--edit'; Desc = 'Edit a command by alias' }
         @{ Text = '-d'; Desc = 'Delete a command by alias' }

@@ -16,15 +16,7 @@ const version = "0.1.7"
 
 func Run(args []string) int {
 	if len(args) == 0 {
-		title, err := tui.Run()
-		if err != nil {
-			fmt.Printf("Error starting TUI: %v\n", err)
-			return 1
-		}
-		if title != "" {
-			return executeCommand(title, nil)
-		}
-		return 0
+		return runSelection(tui.Run())
 	}
 
 	switch args[0] {
@@ -34,6 +26,8 @@ func Run(args []string) int {
 		fmt.Println(tui.Help(terminalWidth()))
 	case "-l", "--list":
 		return listCommands()
+	case "-s", "--search":
+		return runSelection(tui.Search())
 	case "-e", "--edit":
 		if len(args) < 2 {
 			fmt.Println("Error: please specify the command alias to edit.")
@@ -74,6 +68,17 @@ func Run(args []string) int {
 		}
 	default:
 		return executeCommand(args[0], args[1:])
+	}
+	return 0
+}
+
+func runSelection(title string, err error) int {
+	if err != nil {
+		fmt.Printf("Error starting TUI: %v\n", err)
+		return 1
+	}
+	if title != "" {
+		return executeCommand(title, nil)
 	}
 	return 0
 }

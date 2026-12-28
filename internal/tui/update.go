@@ -49,6 +49,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.height = msg.Height
 		m.textInput.Width = msg.Width - 25
 		if m.textInput.Width < 20 {
 			m.textInput.Width = 20
@@ -77,7 +78,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.state = stateAddSaveLocation
 					m.saveLocCursor = 0
 					return m, nil
-				case "List Commands", "Delete Command", "Edit Command":
+				case "List Commands", "Delete Command", "Edit Command", "Search Commands":
 					m.state = stateList
 					m.listCursor = 0
 					switch selected {
@@ -85,7 +86,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						m.listMode = modeList
 					case "Delete Command":
 						m.listMode = modeDelete
-					default:
+					case "Edit Command":
 						m.listMode = modeEdit
 					}
 
@@ -95,10 +96,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						return m, nil
 					}
 					m.showCommands(cfg)
+					if selected == "Search Commands" {
+						m.startSearch()
+						return m, textinput.Blink
+					}
 					return m, nil
 				}
 			}
 		}
+
+	case stateSearch:
+		return m.updateSearch(msg)
 
 	case stateList:
 		switch msg := msg.(type) {
@@ -338,6 +346,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.KeyMsg:
 			switch msg.Type {
 			case tea.KeyEsc:
+				if m.listMode == modeSearch {
+					m.state = stateSearch
+					return m, textinput.Blink
+				}
 				if m.fromCLI {
 					return m, tea.Quit
 				}
@@ -459,6 +471,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 				m.showCommands(cfg)
 				m.editSaved = true
+				if m.listMode == modeSearch {
+					m.state = stateSearch
+					m.filterSearch()
+					return m, textinput.Blink
+				}
 
 				if m.fromCLI {
 					return m, tea.Quit

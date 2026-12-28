@@ -10,7 +10,24 @@ import (
 
 // Run returns the alias selected for execution, or "" when exiting the menu.
 func Run() (string, error) {
-	final, err := tea.NewProgram(initialModel(), tea.WithAltScreen()).Run()
+	return run(initialModel())
+}
+
+// Search opens the palette directly, without returning to the menu on Esc.
+func Search() (string, error) {
+	_, cfg, err := storage.LoadGlobal()
+	if err != nil {
+		return "", err
+	}
+	m := initialModel()
+	m.fromCLI = true
+	m.showCommands(cfg)
+	m.startSearch()
+	return run(m)
+}
+
+func run(m model) (string, error) {
+	final, err := tea.NewProgram(m, tea.WithAltScreen()).Run()
 	if err != nil {
 		return "", err
 	}
@@ -43,6 +60,7 @@ const (
 	modeList listMode = iota
 	modeDelete
 	modeEdit
+	modeSearch
 )
 
 type sessionState int
@@ -50,6 +68,7 @@ type sessionState int
 const (
 	stateMenu sessionState = iota
 	stateList
+	stateSearch
 	stateConfirmDelete
 	stateAddSaveLocation
 	stateAddPathInput
@@ -73,6 +92,8 @@ type model struct {
 	lastDelete    *domain.Deletion
 	commandToRun  string
 	width         int
+	height        int
+	search        palette
 
 	// Form data
 	selectedLocType string
@@ -103,12 +124,13 @@ func initialModel() model {
 	return model{
 		state:        stateMenu,
 		listMode:     modeList,
-		choices:      []string{"Add Command", "Edit Command", "List Commands", "Delete Command", "Exit"},
+		choices:      []string{"Add Command", "Edit Command", "List Commands", "Delete Command", "Search Commands", "Exit"},
 		cursor:       0,
 		listCursor:   0,
 		commands:     []domain.CommandInfo{},
 		commandToRun: "",
 		width:        80,
+		height:       24,
 		textInput:    ti,
 		err:          nil,
 	}

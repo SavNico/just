@@ -58,6 +58,9 @@ var (
 )
 
 func (m model) View() string {
+	if m.state == stateSearch && m.err == nil {
+		return m.searchView()
+	}
 	helpText := getHelpContent(m.width)
 
 	var content string
@@ -247,6 +250,7 @@ func getHelpContent(w int) string {
 		renderUsageRow("just", "<command> [args...]", availWidth),
 		renderUsageRow("just", "[options]", availWidth),
 		renderUsageRow("just", "-l", availWidth),
+		renderUsageRow("just", "-s", availWidth),
 		renderUsageRow("just", "-e <alias>", availWidth),
 		renderUsageRow("just", "-d <alias>", availWidth),
 		renderUsageRow("just", "--completion <shell>", availWidth),
@@ -258,6 +262,7 @@ func getHelpContent(w int) string {
 		renderOptionRow("-h, --help", "Show this help menu", availWidth),
 		renderOptionRow("-v, --version", "Show version information", availWidth),
 		renderOptionRow("-l, --list", "List all registered commands in a table", availWidth),
+		renderOptionRow("-s, --search", "Search saved commands interactively", availWidth),
 		renderOptionRow("-e, --edit", "Edit a command by alias", availWidth),
 		renderOptionRow("-d, --delete", "Delete a command by alias", availWidth),
 		renderOptionRow("--completion <shell>", "Generate shell completion script (powershell, zsh, bash, fish)", availWidth),
