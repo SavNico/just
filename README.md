@@ -69,6 +69,8 @@ sudo mv just /usr/local/bin/
 
 Run **`just -s`** (`just --search`) or select **Search Commands** in the menu. Type letters in order, ignoring case: `dpl` matches `deploy`. Search ranks alias matches first, then matches in the description or command. Use **↑/↓** to preview the command and working directory, **Enter** to run it, or **Esc** to cancel. **Ctrl+E** opens the editor and **Ctrl+Y** copies the saved command to the system clipboard without running it.
 
+Press **Ctrl+F** in search to toggle a favorite (★). Each row shows its run count. For equally good text matches, favorites come first, then more frequent runs, then more recent runs, then alphabetical order. Leave the search empty to rank all commands this way.
+
 In the list, edit, and delete menus, press `d` or `x` to request deletion (`Enter` also works in **Delete Command**). Check the alias, then press `y` to confirm or `n`/`Esc` to cancel. Press `u` in a list to undo the most recent deletion once during this TUI session, even if the list is empty. Undo keeps other edits and refuses to overwrite a reused alias. The CLI flags `-d` and `--delete` still delete immediately without prompting.
 
 The saved command is a shell script, so pipes, redirects, and variable expansion still work. `just` passes extra arguments as literal values to the final command, before any trailing `#` comment. This applies both when running directly and when delegating to a parent shell through `JUST_RUN_FILE`.
@@ -102,10 +104,23 @@ OPTIONS
   -v, --version             Show version information
   -l, --list                List all registered commands in a table
   -s, --search              Search saved commands interactively
+  --history                 Show every run, newest first
+  --recent                  Show each used alias once, most recent first
+  --favorites               List favorite aliases alphabetically
   -e, --edit                Edit a command by alias
   -d, --delete              Delete by alias without prompting
   --completion <shell>      Generate shell completion script (powershell, zsh, bash, fish)
 ```
+
+---
+
+## History and favorites
+
+`just --history` shows the alias, UTC start time, duration and exit code for each direct run, including nonzero exits. With `JUST_RUN_FILE`, a successful handoff counts as a run but shows `delegated` with no duration: only the parent shell knows the outcome. Missing aliases, failed launches and failed handoffs don't count.
+
+`just --recent` and `just --favorites` show counts and the last run for currently registered aliases. Usage belongs to the **alias name**: editing the script keeps it, renaming doesn't transfer it, and deleting doesn't erase it from history. Restoring or reusing a name brings back its counts and favorite status.
+
+Usage stays local in `~/.config/just/usage/`, separate from `just.json`. Each run or favorite toggle adds a private file (directory `0700`, files `0600` on Unix). These files never include scripts, arguments, working directories or output. Recording is best effort and never changes command output or exit status. To clear all history and favorites, remove the usage directory while `just` is not running.
 
 ---
 

@@ -145,9 +145,8 @@ func buildShellCommand(script string, args ...string) (string, []string) {
 
 // Run returns the command's exit status. Only launch or delegation failures
 // produce an error for the CLI to report.
-func Run(targetCmd domain.CommandInfo, extraArgs []string) (int, error) {
-	// Check if we should delegate execution to the parent shell via a temp file
-	runFile := os.Getenv("JUST_RUN_FILE")
+func Run(targetCmd domain.CommandInfo, extraArgs []string, runFile string) (int, error) {
+	// A nonempty runFile delegates execution to the parent shell.
 	if runFile != "" {
 		exportCmd := buildRunFileContent(targetCmd.Directory, targetCmd.Command, runtime.GOOS, extraArgs...)
 		err := os.WriteFile(runFile, []byte(exportCmd), 0600)

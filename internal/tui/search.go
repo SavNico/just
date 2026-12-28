@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/SavNico/just/internal/domain"
+	"github.com/SavNico/just/internal/storage"
 	"github.com/atotto/clipboard"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -21,6 +22,7 @@ type match struct {
 
 type palette struct {
 	input   textinput.Model
+	usage   domain.Usage
 	matches []match
 	cursor  int
 	notice  string
@@ -34,7 +36,11 @@ func (m *model) startSearch() {
 	input.Placeholder = "Alias, description or command"
 	input.Width = max(1, m.width-12)
 	input.Focus()
-	m.search = palette{input: input, copy: clipboard.WriteAll}
+	usage, err := storage.LoadUsage()
+	m.search = palette{input: input, usage: usage, copy: clipboard.WriteAll}
+	if err != nil {
+		m.search.notice = fmt.Sprintf("Usage unavailable: %v", err)
+	}
 	m.filterSearch()
 }
 
@@ -76,8 +82,23 @@ func (m *model) filterSearch() {
 		}
 		p.matches = append(p.matches, match{cmd, rank})
 	}
-	// Preserve the config's alphabetical display order for ties.
-	slices.SortStableFunc(p.matches, func(a, b match) int { return a.rank - b.rank })
+	// Only break text relevance ties. Equal usage retains alphabetical order.
+	slices.SortStableFunc(p.matches, func(a, b match) int {
+		if a.rank != b.rank {
+			return a.rank - b.rank
+		}
+		x, y := p.usage.ByAlias[a.command.Title], p.usage.ByAlias[b.command.Title]
+		if x.Favorite != y.Favorite {
+			if x.Favorite {
+				return -1
+			}
+			return 1
+		}
+		if x.Count != y.Count {
+			return y.Count - x.Count
+		}
+		return y.Last.At.Compare(x.Last.At)
+	})
 }
 
 func (m model) updateSearch(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -106,9 +127,7 @@ func (m model) updateSearch(msg tea.Msg) (tea.Model, tea.Cmd) {
 				p.cursor++
 			}
 			return m, nil
-		case tea.KeyCtrlF: // Reserved for favorites, not cursor movement.
-			return m, nil
-		case tea.KeyEnter, tea.KeyCtrlE, tea.KeyCtrlY:
+		case tea.KeyEnter, tea.KeyCtrlE, tea.KeyCtrlY, tea.KeyCtrlF:
 			if len(p.matches) == 0 {
 				return m, nil
 			}
@@ -119,6 +138,21 @@ func (m model) updateSearch(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, tea.Quit
 			case tea.KeyCtrlE:
 				return m.startEditing(selected)
+			case tea.KeyCtrlF:
+				if p.usage.ByAlias == nil {
+					p.notice = "Favorite failed: usage unavailable"
+					return m, nil
+				}
+				if err := storage.ToggleFavorite(selected.Title); err != nil {
+					p.notice = fmt.Sprintf("Favorite failed: %v", err)
+					return m, nil
+				}
+				p.usage.ToggleFavorite(selected.Title)
+				m.filterSearch()
+				p.cursor = slices.IndexFunc(p.matches, func(item match) bool {
+					return item.command.Title == selected.Title
+				})
+				return m, nil
 			case tea.KeyCtrlY:
 				p.notice = "Copied command"
 				if err := p.copy(selected.Command); err != nil {
@@ -138,8 +172,8 @@ func (m model) updateSearch(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-// Keep multiline scripts and control characters within one preview row.
-func searchLine(s string) string {
+// SingleLine keeps multiline scripts and control characters within one row.
+func SingleLine(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '
@@ -152,12 +186,12 @@ func (m model) searchView() string {
 	p := m.search
 	width := max(1, m.width-2)
 	muted := lipgloss.NewStyle().Foreground(gray)
-	hints := []string{"↑↓ move  Enter run  Esc cancel", "Ctrl+E edit  Ctrl+Y copy"}
-	if width >= 56 {
-		hints = []string{strings.Join(hints, "  ")}
+	hints := []string{"↑↓ move  Enter run  Esc cancel", "Ctrl+E edit  Ctrl+Y copy", "Ctrl+F favorite"}
+	if line := strings.Join(hints, "  "); lipgloss.Width(line) <= width {
+		hints = []string{line}
 	}
 	if p.notice != "" {
-		hints = append([]string{searchLine(p.notice)}, hints...)
+		hints = append([]string{SingleLine(p.notice)}, hints...)
 	}
 	lines := []string{p.input.View()}
 	switch {
@@ -170,21 +204,30 @@ func (m model) searchView() string {
 		start := max(0, min(p.cursor-rows/2, len(p.matches)-rows))
 		for i := start; i < min(start+rows, len(p.matches)); i++ {
 			cmd := p.matches[i].command
-			alias := ansi.Truncate(searchLine(cmd.Title), width/3, "…")
+			stats := p.usage.ByAlias[cmd.Title]
+			marker := ""
+			if stats.Favorite {
+				marker = " ★"
+			}
+			alias := ansi.Truncate(SingleLine(cmd.Title), max(1, width/3-lipgloss.Width(marker)), "…") + marker
 			prefix := "  " + alias
 			if i == p.cursor {
 				prefix = cmdKeyStyle.Render("❯ " + alias)
 			}
 			gap := strings.Repeat(" ", max(1, width/3+2-lipgloss.Width(alias)))
-			lines = append(lines, prefix+gap+muted.Render(searchLine(cmd.Description)))
+			count := fmt.Sprintf("%d runs", stats.Count)
+			if stats.Count == 1 {
+				count = "1 run "
+			}
+			lines = append(lines, prefix+gap+muted.Render(count+"  "+SingleLine(cmd.Description)))
 		}
 		selected := p.matches[p.cursor].command
 		dir := selected.Directory
 		if dir == "" {
 			dir = "(current directory)"
 		}
-		lines = append(lines, muted.Render("Command    ")+searchLine(selected.Command),
-			muted.Render("Directory  ")+searchLine(dir))
+		lines = append(lines, muted.Render("Command    ")+SingleLine(selected.Command),
+			muted.Render("Directory  ")+SingleLine(dir))
 	}
 	for _, hint := range hints {
 		lines = append(lines, muted.Render(hint))

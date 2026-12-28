@@ -27,7 +27,7 @@ func key(m model, k tea.KeyType) model {
 
 func TestSearchHelp(t *testing.T) {
 	help := Help(80)
-	for _, s := range []string{"-s, --search", "just -s", "-l, --list", "just -l"} {
+	for _, s := range []string{"-s, --search", "just -s", "-l, --list", "just -l", "--history", "--recent", "--favorites", "Ctrl+F"} {
 		if !strings.Contains(help, s) {
 			t.Errorf("missing %q from help", s)
 		}
@@ -91,12 +91,30 @@ func TestSearchViewScroll(t *testing.T) {
 		if lipgloss.Width(v) > size.Width || lipgloss.Height(v) > size.Height {
 			t.Errorf("view exceeds %+v: %s", size, v)
 		}
-		for _, want := range []string{"❯ job49", "echo 49", "/src", "Ctrl+E", "Ctrl+Y", "Esc", "Enter"} {
+		for _, want := range []string{"❯ job49", "echo 49", "/src", "Ctrl+E", "Ctrl+Y", "Ctrl+F", "Esc", "Enter"} {
 			if !strings.Contains(v, want) {
 				t.Errorf("missing %q: %s", want, v)
 			}
 		}
 	}
+}
+
+func TestSearchFavorite(t *testing.T) {
+	path := testutil.SeedCommands(t, build, testCmd)
+	m := key(searchMenu(t), tea.KeyDown)
+	m = key(m, tea.KeyCtrlF)
+	if !strings.Contains(m.View(), "❯ test ★") || !strings.Contains(m.View(), "0 runs") || press(m, "enter").commandToRun != "test" {
+		t.Fatalf("favorite lost selection: %s", m.View())
+	}
+	m = searchMenu(t)
+	if press(m, "enter").commandToRun != "test" || !strings.Contains(m.View(), "❯ test ★") {
+		t.Fatalf("favorite not restored first: %s", m.View())
+	}
+	m = key(m, tea.KeyCtrlF)
+	if strings.Contains(m.View(), "★") || press(m, "enter").commandToRun != "test" || press(searchMenu(t), "enter").commandToRun != "build" {
+		t.Fatalf("unfavorite lost selection or order: %s", m.View())
+	}
+	testutil.CheckCommands(t, path, build, testCmd)
 }
 
 func TestSearchCopy(t *testing.T) {

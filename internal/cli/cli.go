@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/SavNico/just/internal/completion"
 	"github.com/SavNico/just/internal/domain"
@@ -26,6 +27,8 @@ func Run(args []string) int {
 		fmt.Println(tui.Help(terminalWidth()))
 	case "-l", "--list":
 		return listCommands()
+	case "--history", "--favorites", "--recent":
+		return listUsage(args[0])
 	case "-s", "--search":
 		return runSelection(tui.Search())
 	case "-e", "--edit":
@@ -167,9 +170,18 @@ func executeCommand(title string, extraArgs []string) int {
 	if !ok {
 		return 1
 	}
-	code, err := runner.Run(cmd, extraArgs)
+	runFile := os.Getenv("JUST_RUN_FILE")
+	start := time.Now()
+	code, err := runner.Run(cmd, extraArgs, runFile)
 	if err != nil {
 		fmt.Printf("Error %v\n", err)
+		return code
 	}
+	run := domain.Execution{Alias: title, At: start.UTC(), Delegated: runFile != ""}
+	if !run.Delegated {
+		run.Result = &domain.Result{Duration: time.Since(start), ExitCode: code}
+	}
+	// Tracking is best effort: never change a command's streams or status.
+	_ = storage.RecordRun(run)
 	return code
 }
