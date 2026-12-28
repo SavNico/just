@@ -994,7 +994,7 @@ func getHelpContent(w int) string {
 		renderOptionRow("-v, --version", "Show version information", availWidth),
 		renderOptionRow("-l, --list", "List all registered commands in a table", availWidth),
 		renderOptionRow("-e, --edit", "Edit a command by alias", availWidth),
-		renderOptionRow("-d, --delete", "Delete by alias without prompting", availWidth),
+		renderOptionRow("-d, --delete", "Delete a command by alias", availWidth),
 		renderOptionRow("--completion <shell>", "Generate shell completion script (powershell, zsh, bash, fish)", availWidth),
 	}, "\n")
 
