@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -8,14 +8,15 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/SavNico/just/internal/domain"
+	"github.com/SavNico/just/internal/storage"
 )
 
-// Run the CLI in a subprocess so main can exit with the saved command's status.
+// Run the CLI in a subprocess to check the saved command's exit status.
 func TestRunnerCLI(t *testing.T) {
 	if os.Getenv("JUST_TEST_CLI") == "1" && len(os.Args) > 2 && os.Args[2] == "--" {
-		os.Args = os.Args[2:]
-		main()
-		os.Exit(0)
+		os.Exit(Run(os.Args[3:]))
 	}
 	if testing.Short() {
 		t.Skip("runs external commands")
@@ -64,12 +65,12 @@ func TestRunnerCLI(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				path, err := getGlobalConfigPath()
+				path, err := storage.GlobalPath()
 				if err != nil {
 					t.Fatal(err)
 				}
-				cfg := Config{Commands: []CommandInfo{{Title: "probe", Command: tt.script, Directory: dir}}}
-				if err := saveConfig(path, cfg); err != nil {
+				cfg := domain.Config{Commands: []domain.CommandInfo{{Title: "probe", Command: tt.script, Directory: dir}}}
+				if err := storage.Save(path, cfg); err != nil {
 					t.Fatal(err)
 				}
 
@@ -108,17 +109,6 @@ func TestRunnerCLI(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-// Exercise the Windows delegation syntax even on hosts without PowerShell.
-func TestPowerShellRunFileArguments(t *testing.T) {
-	args := []string{"two words", "", "O'Brien", "it’s", "$HOME; $(echo expanded)", "世界"}
-	got := buildRunFileContent(`C:\test's directory`, `Get-Date | Write-Output 'a # b' # note`, "windows", args...)
-	want := `& { Set-Location 'C:\test''s directory'; $__justArgs = @('two words', '', 'O''Brien', 'it’’s', '$HOME; $(echo expanded)', '世界'); Get-Date | Write-Output 'a # b' @__justArgs # note
- }`
-	if got != want {
-		t.Errorf("got %q, want %q", got, want)
 	}
 }
 

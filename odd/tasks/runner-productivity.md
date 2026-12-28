@@ -8,8 +8,8 @@ S4 «Fuzzy Search interactivo» — “Búsqueda por alias, descripción y coman
 S5 «Historial, favoritos y frecuencia de uso» — just --history, just --favorites, just --recent; last execution, duration, exit code, counts, favorite toggle, search ranking.
 ## Tasks
 T1 S1 worker done | cc2126a + 28ad2b8 (CLI tests and independent recheck passed)
-T2 S2 worker in_progress | commit pending
-T3 S3 worker pending | commit pending
+T2 S2 worker done | 7728741 + 34b343a (storage verified, help restored and tested; stability slice ends)
+T3 S3 worker in_progress | commit pending
 T4 S4 worker pending | commit pending
 T5 S5 worker pending | commit pending
 ## Log
