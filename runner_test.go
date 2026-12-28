@@ -25,28 +25,50 @@ func TestRunnerCLI(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		script = `[Console]::OutputEncoding = [Text.Encoding]::UTF8; function show { foreach ($arg in $args) { [Console]::Write('<' + $arg + '>') }; exit 23 }; [Console]::Write($PWD.Path.Split('\')[-1] + ':'); show saved`
 	}
-	for _, tt := range []struct {
-		name string
-		args []string
-	}{
-		{"no extra arguments", nil},
-		{"literal words", []string{"two words", "", "O'Brien", "café 世界", "it’s"}},
-		{"shell syntax", []string{"*", "$HOME", "$(echo expanded)", "; echo injected > marker"}},
-	} {
+	const work = "test's directory"
+	const prefix = work + ":<saved>"
+	type scenario struct {
+		name   string
+		dir    string
+		script string
+		args   []string
+		want   string
+		code   int
+	}
+	cases := []scenario{
+		{"no extra arguments", work, script, nil, prefix, 23},
+		{"literal words", work, script, []string{"two words", "", "O'Brien", "café 世界", "it’s"}, prefix, 23},
+		{"shell syntax", work, script, []string{"*", "$HOME", "$(echo expanded)", "; echo injected > marker"}, prefix, 23},
+		{"trailing comment", work, script + " # note", []string{"extra"}, prefix, 23},
+		{"newline after comment", work, script + " # note", []string{"extra\nprintf injected # "}, prefix, 23},
+		{"quoted hash", work, script + ` "word # one" 'word # two'`, []string{"extra"}, prefix + "<word # one><word # two>", 23},
+	}
+	if runtime.GOOS != "windows" {
+		const commented = `printf "<%s>" saved # note`
+		cases = append(cases,
+			scenario{"commented printf", "", commented, []string{"extra"}, "<saved>", 0},
+			scenario{"commented printf with newline", "", commented, []string{"extra\nprintf injected # "}, "<saved>", 0},
+			scenario{"saved positional parameters", work, `printf '<%s>' "$1" "$#"`, []string{"extra"}, "<><0>", 0},
+		)
+	}
+	for _, tt := range cases {
 		for _, mode := range []string{"direct", "delegated"} {
 			t.Run(mode+"/"+tt.name, func(t *testing.T) {
 				home := t.TempDir()
 				t.Setenv("HOME", home)
 				t.Setenv("USERPROFILE", home)
-				dir := filepath.Join(home, "test's directory")
-				if err := os.Mkdir(dir, 0700); err != nil {
-					t.Fatal(err)
+				dir := ""
+				if tt.dir != "" {
+					dir = filepath.Join(home, tt.dir)
+					if err := os.Mkdir(dir, 0700); err != nil {
+						t.Fatal(err)
+					}
 				}
 				path, err := getGlobalConfigPath()
 				if err != nil {
 					t.Fatal(err)
 				}
-				cfg := Config{Commands: []CommandInfo{{Title: "probe", Command: script, Directory: dir}}}
+				cfg := Config{Commands: []CommandInfo{{Title: "probe", Command: tt.script, Directory: dir}}}
 				if err := saveConfig(path, cfg); err != nil {
 					t.Fatal(err)
 				}
@@ -66,7 +88,7 @@ func TestRunnerCLI(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if !strings.Contains(string(content), script) {
+					if !strings.Contains(string(content), strings.TrimSuffix(tt.script, " # note")) {
 						t.Fatalf("delegation changed the stored script: %q", content)
 					}
 					cmd = exec.Command("sh", "-c", string(content))
@@ -76,12 +98,12 @@ func TestRunnerCLI(t *testing.T) {
 					cmd.Dir = home
 				}
 
-				want := "test's directory:<saved>"
+				want := tt.want
 				for _, arg := range tt.args {
 					want += "<" + arg + ">"
 				}
-				checkRunnerOutput(t, cmd, 23, want)
-				if _, err := os.Stat(filepath.Join(dir, "marker")); !os.IsNotExist(err) {
+				checkRunnerOutput(t, cmd, tt.code, want)
+				if _, err := os.Stat(filepath.Join(home, tt.dir, "marker")); !os.IsNotExist(err) {
 					t.Errorf("expected no marker file, stat returned %v", err)
 				}
 			})
@@ -92,9 +114,9 @@ func TestRunnerCLI(t *testing.T) {
 // Exercise the Windows delegation syntax even on hosts without PowerShell.
 func TestPowerShellRunFileArguments(t *testing.T) {
 	args := []string{"two words", "", "O'Brien", "it’s", "$HOME; $(echo expanded)", "世界"}
-	cmd := commandWithArgs(`Get-Date | Write-Output`, args, "windows")
-	got := buildRunFileContent(`C:\test's directory`, cmd, "windows")
-	want := `& { Set-Location 'C:\test''s directory'; Get-Date | Write-Output 'two words' '' 'O''Brien' 'it’’s' '$HOME; $(echo expanded)' '世界' }`
+	got := buildRunFileContent(`C:\test's directory`, `Get-Date | Write-Output 'a # b' # note`, "windows", args...)
+	want := `& { Set-Location 'C:\test''s directory'; $__justArgs = @('two words', '', 'O''Brien', 'it’’s', '$HOME; $(echo expanded)', '世界'); Get-Date | Write-Output 'a # b' @__justArgs # note
+ }`
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
