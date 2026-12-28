@@ -63,8 +63,8 @@ func LoadUsage() (domain.Usage, error) {
 }
 
 func eventKind(name string) string {
-	// Filenames must round-trip through JSON without changing identity.
-	if !utf8.ValidString(name) || strings.ContainsAny(name, "/\\\x00") {
+	// A backslash is a valid filename character on Unix.
+	if filepath.Base(name) != name || strings.ContainsRune(name, 0) {
 		return ""
 	}
 	kind, _, _ := strings.Cut(name, "-")
@@ -119,6 +119,12 @@ func usageSnapshot(dir string, compact bool) (domain.Usage, error) {
 		}
 	}
 	if compact {
+		// Non-UTF-8 Unix names remain readable but cannot round-trip through JSON.
+		for _, name := range loose {
+			if !utf8.ValidString(name) {
+				return domain.Usage{}, fmt.Errorf("cannot archive non-UTF-8 filename %q", name)
+			}
+		}
 		return domain.Usage{}, compactEvents(dir, lock, events, loose)
 	}
 	return domain.Summarize(runs, toggles), nil

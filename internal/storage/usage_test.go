@@ -47,6 +47,23 @@ func checkUsage(t *testing.T, runs []domain.Execution, favorites ...string) {
 	}
 }
 
+func TestLegacyUnixUsageFilename(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("backslash is a path separator")
+	}
+	dir := legacyUsage(t, 0)
+	putUsage(t, dir, `run-back\up.json`, legacyRun)
+	putUsage(t, dir, `favorite-back\up.json`, `"job"`)
+	runs := []domain.Execution{{Alias: "job", At: time.Unix(1, 0).UTC(), Delegated: true}}
+	checkUsage(t, runs, "job")
+	for range 126 {
+		if err := storage.ToggleFavorite("other"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkUsage(t, runs, "job", "other", "other")
+}
+
 func TestUsageCompaction(t *testing.T) {
 	dir := legacyUsage(t, 124)
 	archive := filepath.Join(dir, "history.json.gz")
