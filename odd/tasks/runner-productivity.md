@@ -11,6 +11,6 @@ T1 S1 worker done | cc2126a + 28ad2b8 (CLI tests and independent recheck passed)
 T2 S2 worker done | 7728741 + 34b343a (storage verified, help restored and tested; stability slice ends)
 T3 S3 worker done | 9d6347d (refactor slice; suite, vet, 19 differential and 17 independent comparisons passed)
 T4 S4 worker done | caecfad (palette slice; tests, vet, 80/140/180 columns and independent PTY passed)
-T5 S5 worker in_progress | commit pending
+T5 S5 worker done | 33fcf68 (usage slice; 36 concurrent runs verified, 13 differential probes, suite 1.65s / 54.1%, vet, Linux and Windows cross-builds passed; native Windows not tested)
 ## Log
 L1 Arranquemos por el paso 3. Problemas que solucionaría antes de agregar features, 4. Refactor de arquitectura. Luego implementa Fuzzy Search interactivo, Historial, favoritos y frecuencia de uso
