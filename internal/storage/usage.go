@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/SavNico/just/internal/domain"
 )
@@ -33,7 +34,13 @@ func writeEvent(kind string, value any) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	return replacePrivate(filepath.Join(dir, kind+"-"+rand.Text()+".json"), data)
+	if err := replacePrivate(filepath.Join(dir, kind+"-"+rand.Text()+".json"), data); err != nil {
+		return err
+	}
+	// The event is already committed. Reporting a maintenance failure could
+	// cause a caller to retry a toggle and cancel it out.
+	_, _ = usageSnapshot(dir, true)
+	return nil
 }
 
 func RecordRun(run domain.Execution) error {
@@ -49,23 +56,55 @@ func LoadUsage() (domain.Usage, error) {
 	if err != nil {
 		return domain.Usage{}, err
 	}
+	if _, err := os.Lstat(dir); os.IsNotExist(err) {
+		return domain.Summarize(nil, nil), nil
+	}
+	return usageSnapshot(dir, false)
+}
+
+func eventKind(name string) string {
+	// Filenames must round-trip through JSON without changing identity.
+	if !utf8.ValidString(name) || strings.ContainsAny(name, "/\\\x00") {
+		return ""
+	}
+	kind, _, _ := strings.Cut(name, "-")
+	if (kind == "run" || kind == "favorite") && strings.HasSuffix(name, ".json") {
+		return kind
+	}
+	return ""
+}
+
+// Readers and compactors must see a single archive generation and its loose
+// files. New events can still be atomically published outside this lock.
+func usageSnapshot(dir string, compact bool) (domain.Usage, error) {
+	lock, err := lockUsage(dir, compact)
+	if err != nil {
+		return domain.Usage{}, err
+	}
+	defer lock.Close()
+
 	files, err := os.ReadDir(dir)
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil {
+		return domain.Usage{}, err
+	}
+	var loose []string
+	for _, file := range files {
+		if eventKind(file.Name()) != "" && file.Type().IsRegular() {
+			loose = append(loose, file.Name())
+		}
+	}
+	if compact && len(loose) < 128 {
+		return domain.Usage{}, nil
+	}
+	events, err := readEvents(dir, loose)
+	if err != nil {
 		return domain.Usage{}, err
 	}
 	var runs []domain.Execution
 	var toggles []string
-	for _, file := range files {
-		name := file.Name()
-		kind, _, _ := strings.Cut(name, "-")
-		if (kind != "run" && kind != "favorite") || !strings.HasSuffix(name, ".json") || !file.Type().IsRegular() {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			return domain.Usage{}, err
-		}
-		if kind == "favorite" {
+	for _, event := range events {
+		name, data := event.Name, event.Data
+		if eventKind(name) == "favorite" {
 			var alias string
 			if json.Unmarshal(data, &alias) != nil || alias == "" {
 				return domain.Usage{}, fmt.Errorf("invalid favorite in %s", name)
@@ -78,6 +117,9 @@ func LoadUsage() (domain.Usage, error) {
 			}
 			runs = append(runs, run)
 		}
+	}
+	if compact {
+		return domain.Usage{}, compactEvents(dir, lock, events, loose)
 	}
 	return domain.Summarize(runs, toggles), nil
 }

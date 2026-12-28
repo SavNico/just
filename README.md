@@ -120,7 +120,9 @@ OPTIONS
 
 `just --recent` and `just --favorites` show counts and the last run for currently registered aliases. Usage belongs to the **alias name**: editing the script keeps it, renaming doesn't transfer it, and deleting doesn't erase it from history. Restoring or reusing a name brings back its counts and favorite status.
 
-Usage stays local in `~/.config/just/usage/`, separate from `just.json`. Each run or favorite toggle adds a private file (directory `0700`, files `0600` on Unix). These files never include scripts, arguments, working directories or output. Recording is best effort and never changes command output or exit status. To clear all history and favorites, remove the usage directory while `just` is not running.
+Usage stays local in `~/.config/just/usage/`, separate from `just.json` (directory `0700`, files `0600` on Unix). These files never include scripts, arguments, working directories or output. Recording is best effort and never changes command output or exit status.
+
+Each run or favorite toggle adds a private event file. When a write brings the total to 128 or more loose events, including events from older versions, `just` automatically combines them with `history.json.gz`. **All history and favorite changes are retained**; compaction reduces the file count, not the number of events. Older versions cannot read the archive, so downgrading will show incomplete history, counts and favorites. To clear all history and favorites, remove the usage directory while `just` is not running.
 
 ---
 
