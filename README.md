@@ -67,6 +67,18 @@ sudo mv just /usr/local/bin/
    just <alias> [extra args...]
    ```
 
+The saved command is a shell script, so pipes, redirects, and variable expansion still work. `just` appends each extra argument as a literal value, both when running directly and when writing a script to `JUST_RUN_FILE` for a parent shell to run.
+
+Quote arguments in your own shell to prevent expansion before `just` receives them. For example, if `show` is saved as `printf '<%s>\n'` on macOS or Linux:
+
+```bash
+just show 'two words' "O'Brien" '' '$HOME; echo hello'
+# <two words>
+# <O'Brien>
+# <>
+# <$HOME; echo hello>
+```
+
 ---
 
 ## CLI Usage

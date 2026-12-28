@@ -1055,7 +1055,7 @@ func getHelpContent(w int) string {
 		"1. Run %s to open the interactive TUI management panel.\n"+
 			"2. Follow the prompt to name, configure, and save your command.\n"+
 			"3. Run %s to see a table of your saved commands.\n"+
-			"4. Execute them from anywhere by simply running %s.",
+			"4. Run %s. Extra arguments are passed literally.",
 		lipgloss.NewStyle().Bold(true).Foreground(cyan).Render("just"),
 		lipgloss.NewStyle().Bold(true).Foreground(cyan).Render("just -l"),
 		lipgloss.NewStyle().Bold(true).Foreground(cyan).Render("just <command>"),
@@ -1397,16 +1397,37 @@ func deleteCommand(title string) {
 	fmt.Printf("Command '%s' deleted successfully.\n", title)
 }
 
-func buildRunFileContent(dir, fullCmd, goos string) string {
-	if dir != "" {
-		if goos == "windows" {
-			escapedDir := strings.ReplaceAll(dir, `'`, `''`)
-			return fmt.Sprintf("& { Set-Location '%s'; %s }", escapedDir, fullCmd)
-		}
-		escapedDir := strings.ReplaceAll(dir, `'`, `'\''`)
-		return fmt.Sprintf("(cd '%s' && %s)", escapedDir, fullCmd)
+// PowerShell recognizes typographic single quotes as string delimiters too.
+var powerShellQuotes = strings.NewReplacer("'", "''", "‘", "‘‘", "’", "’’", "‚", "‚‚", "‛", "‛‛")
+
+func quoteShellWord(word, goos string) string {
+	if goos == "windows" {
+		return "'" + powerShellQuotes.Replace(word) + "'"
 	}
-	return fullCmd
+	return "'" + strings.ReplaceAll(word, `'`, `'\''`) + "'"
+}
+
+func commandWithArgs(script string, args []string, goos string) string {
+	if len(args) == 0 {
+		return script
+	}
+	var cmd strings.Builder
+	cmd.WriteString(script)
+	for _, arg := range args {
+		cmd.WriteByte(' ')
+		cmd.WriteString(quoteShellWord(arg, goos))
+	}
+	return cmd.String()
+}
+
+func buildRunFileContent(dir, fullCmd, goos string) string {
+	if dir == "" {
+		return fullCmd
+	}
+	if goos == "windows" {
+		return fmt.Sprintf("& { Set-Location %s; %s }", quoteShellWord(dir, goos), fullCmd)
+	}
+	return fmt.Sprintf("(cd %s && %s)", quoteShellWord(dir, goos), fullCmd)
 }
 
 func buildShellCommand(fullCmd string) (string, []string) {
@@ -1447,11 +1468,7 @@ func executeCommand(title string, extraArgs []string) {
 		os.Exit(1)
 	}
 
-	// Construct final shell command
-	fullCmd := targetCmd.Command
-	if len(extraArgs) > 0 {
-		fullCmd += " " + strings.Join(extraArgs, " ")
-	}
+	fullCmd := commandWithArgs(targetCmd.Command, extraArgs, runtime.GOOS)
 
 	// Check if we should delegate execution to the parent shell via a temp file
 	runFile := os.Getenv("JUST_RUN_FILE")
