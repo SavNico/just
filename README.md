@@ -38,6 +38,15 @@ irm https://raw.githubusercontent.com/SavNico/just/main/install.ps1 | iex
 
 *Note: The script detects your architecture (Amd64/Arm64), downloads the zip archive, extracts `just.exe`, places it in `%LOCALAPPDATA%\Programs\just`, adds it to your user `PATH`, and sets up PowerShell tab completion.*
 
+### Updating just
+
+Run `just --check-update` to check the latest stable [SavNico/just release](https://github.com/SavNico/just/releases/latest) without downloading a binary or modifying any files. Run **`just --update`** (or select **Check for Updates** in the TUI) to replace the executable with the latest verified official release. Use `just --version` to confirm. No update checks run in the background.
+
+Both commands work over HTTPS on macOS, Linux, and Windows (AMD64/ARM64), require a stable `major.minor.patch` version, and verify GitHub's SHA-256 asset digest before extraction.
+
+- On **macOS / Linux**, the verified binary is staged next to the executable and swapped atomically. If the install directory requires root permissions (e.g., `/usr/local/bin`), `just` reports a clear error suggesting `sudo just --update` or manual installation.
+- On **Windows**, the running `just.exe` is moved aside to `just.exe.old`, the verified binary is moved into place (rolling back if the swap fails), and `just.exe.old` is cleaned up automatically on the next startup.
+
 ### Building from Source
 
 To compile and install manually from source, ensure you have **Go** installed:
@@ -67,6 +76,14 @@ sudo mv just /usr/local/bin/
    just <alias> [extra args...]
    ```
 
+Run **`just -s`** (`just --search`) or select **Search Commands** in the menu to open the fuzzy command palette. Type letters in order ignoring case (e.g., `dpl` matches `deploy`). Alias matches rank first, followed by description/command matches. Use **↑/↓** to preview the command and working directory, **Enter** to run, **Ctrl+E** to edit, **Ctrl+Y** to copy to the clipboard (uses `wl-copy` on Wayland, `xclip`/`xsel` on X11, and native APIs on macOS/Windows), **Ctrl+F** to toggle favorite (`★`), or **Esc** to cancel.
+
+For equal text matches, favorites rank first, then higher run count, then most recent run, then alphabetical order. Execution history and favorites are stored locally under `~/.config/just/usage/` with cross-platform file locking and automatic gzip compaction into `history.json.gz`.
+
+In the list, edit, and delete menus, press `d` or `x` to request deletion (`Enter` also works in **Delete Command**). Confirm with `y` or cancel with `n`/`Esc`. Press `u` to undo the most recent deletion once during the current TUI session (even if the list is empty). `just -d <alias>` deletes immediately without prompting.
+
+Extra arguments passed to `just <alias> [extra args...]` are preserved as literal values and inserted before any trailing `#` comment, both when running directly and when delegating via `JUST_RUN_FILE`.
+
 ---
 
 ## CLI Usage
@@ -76,6 +93,7 @@ USAGE
   just <alias> [args...]    Run a registered command by its alias
   just [options]            Open the interactive TUI management panel
   just -l                   List all registered commands in a table
+  just -s                   Search saved commands interactively
   just -e <alias>           Edit a registered command by its alias
   just -d <alias>           Delete a registered command by its alias
   just --completion <shell> Generate shell completion script
@@ -83,7 +101,13 @@ USAGE
 OPTIONS
   -h, --help                Show the CLI help menu
   -v, --version             Show version information
+  --check-update            Check for a newer official release
+  --update                  Replace this binary with a newer official release
   -l, --list                List all registered commands in a table
+  -s, --search              Search saved commands interactively
+  --history                 Show command execution history
+  --favorites               List favorite commands
+  --recent                  List recently executed commands
   -e, --edit                Edit a command by alias
   -d, --delete              Delete a command by alias
   --completion <shell>      Generate shell completion script (powershell, zsh, bash, fish)
@@ -141,7 +165,7 @@ just --completion fish | source
 
 ## Configuration File
 
-Your commands are saved in:
+Your commands are saved atomically (with `0600` permissions and an automatic `just.json.bak` backup of the previous valid config) in:
 `~/.config/just/just.json`
 
 Example file format:
