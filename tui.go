@@ -400,7 +400,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case stateHelp:
 		if key, ok := msg.(tea.KeyMsg); ok {
 			viewLines := max(1, m.height-5)
-			totalLines := len(strings.Split(getHelpContent(m.width), "\n"))
+			totalLines := len(strings.Split(getHelpBody(m.width), "\n"))
 			maxScroll := max(0, totalLines-viewLines)
 			switch key.String() {
 			case "?", "esc", "q":
@@ -878,7 +878,7 @@ func renderTUIHeader(width int, section string) string {
 			lipgloss.NewStyle().Foreground(cyan).Bold(true).Render(section)
 	}
 	rightHint := "? help · Ctrl+C quit"
-	if section == "Search" {
+	if section == "Search" || section == "Help" {
 		rightHint = "Esc back · Ctrl+C quit"
 	}
 	right := lipgloss.NewStyle().Foreground(gray).Render(rightHint)
@@ -1034,7 +1034,7 @@ func (m model) View() string {
 			footerText = "↑/↓ move · Enter select · / search · ? help · q quit"
 
 		case stateHelp:
-			allHelpLines := strings.Split(getHelpContent(m.width), "\n")
+			allHelpLines := strings.Split(getHelpBody(m.width), "\n")
 			viewLines := max(1, m.height-5)
 			maxScroll := max(0, len(allHelpLines)-viewLines)
 			scroll := min(max(0, m.helpScroll), maxScroll)

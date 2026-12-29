@@ -4,15 +4,20 @@
 
 Built on top of Charm's **Bubble Tea** and **Lipgloss**, `just` offers a modern, visual CLI interface that adapts dynamically to your terminal size.
 
-![Screenshot](assets/screenshot.png)
+![Screenshot 1](assets/screenshot1.png)
+
+![Screenshot 2](assets/screenshot2.png)
 
 ## Features
 
 - 🖥️ **Alternate Screen Buffer Mode**: Full-screen interactive CLI dashboard that launches and exits cleanly without polluting your terminal scrollback history.
-- 📐 **Dynamic Layout Wrapping**: Help banners, options, and boxes automatically wrap based on terminal viewport width.
-- 📊 **Adaptive Commands Table**: Fully expands columns to terminal width. The `ALIAS` and `COMMAND` columns size dynamically to fit content (capped at 1/4 of the viewport size), allocating remaining space to the `DESCRIPTION` and `DIRECTORY` columns.
+- 📐 **Viewport-Aware Scrollable TUI**: Compact header, virtualized scrollable commands table, dynamic layout wrapping, and an on-demand scrollable help viewer (`?`) so every screen fits any terminal size.
+- 🔍 **Fuzzy Command Palette (`just -s`)**: Fast fuzzy search across aliases, descriptions, and commands with live preview, clipboard copy (`Ctrl+Y`, supporting Wayland `wl-copy`, X11 `xclip`/`xsel`, and native macOS/Windows APIs), quick edit (`Ctrl+E`), and favorites (`Ctrl+F`).
+- 📊 **Local History & Smart Ranking**: Tracks executions locally (`--history`, `--favorites`, `--recent`) with cross-platform file locking and automatic gzip compaction (`history.json.gz`), ranking search ties by favorites, frequency, and recency.
+- 🔄 **Verified Self-Update**: Check and install official GitHub releases with SHA-256 verification via `--check-update`, `--update`, or **Check for Updates** in the TUI across macOS, Linux, and Windows.
+- 🛡️ **Safe Execution & Atomic Persistence**: Passes extra arguments literally (isolating trailing `#` comments) in direct and `JUST_RUN_FILE` modes, saves `~/.config/just/just.json` atomically (`0600`) with automatic `just.json.bak` backups, and provides TUI delete confirmation and `u` undo.
 - 📂 **Directory Context Aware**: Run commands directly in the directories where they belong (e.g. current directory at time of creation, or a manually specified path with tilde `~` expansion).
-- 💾 **Global Persistence**: Saves all configurations in a single global JSON file at `~/.config/just/just.json`.
+- ⚡ **Adaptive Commands Table & Multi-Shell Support**: Dynamic column sizing for terminal width, native Windows/PowerShell execution (`pwsh`/`powershell`), and tab completion for PowerShell, Zsh, Bash, and Fish.
 
 ---
 
@@ -81,6 +86,8 @@ Run **`just -s`** (`just --search`) or select **Search Commands** in the menu to
 For equal text matches, favorites rank first, then higher run count, then most recent run, then alphabetical order. Execution history and favorites are stored locally under `~/.config/just/usage/` with cross-platform file locking and automatic gzip compaction into `history.json.gz`.
 
 In the list, edit, and delete menus, press `d` or `x` to request deletion (`Enter` also works in **Delete Command**). Confirm with `y` or cancel with `n`/`Esc`. Press `u` to undo the most recent deletion once during the current TUI session (even if the list is empty). `just -d <alias>` deletes immediately without prompting.
+
+In the TUI, press `?` from the menu or command list to open the scrollable help screen, `/` from the main menu to jump straight into Search, `PgUp`/`PgDn`/`g`/`G` to navigate long lists, and `Ctrl+C` to exit cleanly from any screen.
 
 Extra arguments passed to `just <alias> [extra args...]` are preserved as literal values and inserted before any trailing `#` comment, both when running directly and when delegating via `JUST_RUN_FILE`.
 

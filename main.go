@@ -12,7 +12,7 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 
 func main() {
 	cleanupOldExecutable()
@@ -337,18 +337,14 @@ func renderOptionRow(opt, desc string, availWidth int) string {
 	return lipgloss.JoinHorizontal(lipgloss.Top, "  ", optStr, " ", descStr)
 }
 
-func getHelpContent(w int) string {
+func getHelpBody(w int) string {
 	availWidth := w - 4
 	if availWidth < 30 {
 		availWidth = 30
 	}
 
-	// Banner/Header
-	title := titleStyle.Render("JUST")
-	subtitle := subtitleStyle.Copy().Width(availWidth).Render("A lightweight TUI-based command container & runner.")
-
-	// Usage section
-	usageHeader := sectionHeaderStyle.Render("USAGE")
+	// Usage section (no leading top margin so it sits cleanly under the TUI divider)
+	usageHeader := sectionHeaderStyle.Copy().MarginTop(0).Render("USAGE")
 	usageContent := strings.Join([]string{
 		renderUsageRow("just", "<command> [args...]", availWidth),
 		renderUsageRow("just", "[options]", availWidth),
@@ -401,15 +397,30 @@ func getHelpContent(w int) string {
 	)
 	infoBox := boxStyle.Copy().Render(boxContent)
 
-	// Assemble all parts
 	return lipgloss.JoinVertical(
 		lipgloss.Left,
-		title,
-		subtitle,
 		usageHeader,
 		usageContent,
 		optionsHeader,
 		optionsContent,
 		infoBox,
+	)
+}
+
+func getHelpContent(w int) string {
+	availWidth := w - 4
+	if availWidth < 30 {
+		availWidth = 30
+	}
+
+	title := titleStyle.Render("JUST")
+	subtitle := subtitleStyle.Copy().Width(availWidth).Render("A lightweight TUI-based command container & runner.")
+
+	return lipgloss.JoinVertical(
+		lipgloss.Left,
+		title,
+		subtitle,
+		"",
+		getHelpBody(w),
 	)
 }

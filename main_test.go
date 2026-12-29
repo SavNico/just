@@ -483,8 +483,18 @@ func TestTUIHelpViewportScrolling(t *testing.T) {
 	if m.state != stateHelp || m.prevState != stateMenu {
 		t.Fatalf("expected stateHelp from stateMenu, got state=%v prev=%v", m.state, m.prevState)
 	}
-	if !strings.Contains(m.View(), "Lines 1–") {
-		t.Fatalf("expected line indicator in help footer, got:\n%s", m.View())
+	helpView := m.View()
+	if strings.Contains(helpView, "A lightweight TUI-based command container & runner.") {
+		t.Errorf("stateHelp should not duplicate app description:\n%s", helpView)
+	}
+	if !strings.Contains(helpView, "USAGE") {
+		t.Errorf("stateHelp missing USAGE section:\n%s", helpView)
+	}
+	if strings.Count(helpView, "JUST") != 1 {
+		t.Errorf("expected exactly one JUST badge in stateHelp, got %d:\n%s", strings.Count(helpView, "JUST"), helpView)
+	}
+	if !strings.Contains(helpView, "Lines 1–") {
+		t.Fatalf("expected line indicator in help footer, got:\n%s", helpView)
 	}
 
 	// Scroll down with 'j' and PgDn
