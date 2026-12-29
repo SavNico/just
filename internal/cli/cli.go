@@ -23,6 +23,8 @@ func Run(args []string) int {
 	switch args[0] {
 	case "-v", "--version":
 		fmt.Printf("just version %s\n", version)
+	case "--check-update", "--update":
+		return runUpdate(args)
 	case "-h", "--help":
 		fmt.Println(tui.Help(terminalWidth()))
 	case "-l", "--list":

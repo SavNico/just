@@ -38,6 +38,14 @@ irm https://raw.githubusercontent.com/SavNico/just/main/install.ps1 | iex
 
 *Note: The script detects your architecture (Amd64/Arm64), downloads the zip archive, extracts `just.exe`, places it in `%LOCALAPPDATA%\Programs\just`, adds it to your user `PATH`, and sets up PowerShell tab completion.*
 
+### Updating just
+
+Run `just --check-update` to check the latest stable [SavNico/just release](https://github.com/SavNico/just/releases/latest) without downloading a binary or changing any files. Run **`just --update`** to replace the executable you invoked (the target of a symlink) if the release is newer. Use `just --version` to confirm. No update checks run in the background.
+
+Both commands use GitHub over HTTPS and support macOS, Linux and Windows on AMD64 and ARM64. Updates require a stable `major.minor.patch` version, a matching archive and GitHub's SHA-256 digest. The digest verifies the download, not an independent publisher signature. **Updating a custom build replaces it with the official binary**, including any local changes. For package-managed installations, use your package manager instead.
+
+The updater stages the verified binary beside the original and replaces it in one rename. It needs a writable installation directory, never requests elevated privileges and leaves commands and history alone. If replacement fails (for example, Windows locks a running `just.exe`), the original stays in place. Close `just` and install manually from the release page. Network errors, GitHub rate limits and failed verification also stop the update.
+
 ### Building from Source
 
 To compile and install manually from source, ensure you have **Go** installed:
@@ -102,6 +110,8 @@ USAGE
 OPTIONS
   -h, --help                Show the CLI help menu
   -v, --version             Show version information
+  --check-update            Check for a newer official release
+  --update                  Replace this binary with a newer official release
   -l, --list                List all registered commands in a table
   -s, --search              Search saved commands interactively
   --history                 Show every run, newest first

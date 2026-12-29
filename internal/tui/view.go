@@ -261,6 +261,8 @@ func getHelpContent(w int) string {
 	optionsContent := strings.Join([]string{
 		renderOptionRow("-h, --help", "Show this help menu", availWidth),
 		renderOptionRow("-v, --version", "Show version information", availWidth),
+		renderOptionRow("--check-update", "Check for a newer official release", availWidth),
+		renderOptionRow("--update", "Replace this binary with a newer official release", availWidth),
 		renderOptionRow("-l, --list", "List all registered commands in a table", availWidth),
 		renderOptionRow("-s, --search", "Search saved commands interactively", availWidth),
 		renderOptionRow("--history", "Show command execution history, newest first", availWidth),

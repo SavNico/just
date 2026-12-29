@@ -42,7 +42,7 @@ func TestSearchCompletion(t *testing.T) {
 			if err != nil || !strings.Contains(script, tt.short) || !strings.Contains(script, tt.long) || !strings.Contains(script, tt.list) {
 				t.Fatalf("missing search or list options: %v", err)
 			}
-			for _, name := range []string{"history", "recent", "favorites"} {
+			for _, name := range []string{"history", "recent", "favorites", "check-update", "update"} {
 				option := strings.Replace(tt.list, "list", name, 1)
 				if !strings.Contains(script, option) {
 					t.Errorf("missing %s completion", option)

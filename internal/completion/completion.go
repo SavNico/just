@@ -19,6 +19,8 @@ _just_completion() {
         '--help:Show this help menu'
         '-v:Show version information'
         '--version:Show version information'
+        '--check-update:Check for a newer official release'
+        '--update:Install a newer official release'
         '-l:List all registered commands in a table'
         '--list:List all registered commands in a table'
         '-s:Search saved commands interactively'
@@ -89,7 +91,7 @@ const bashCompletion = `_just_completion() {
         cword=$COMP_CWORD
     fi
 
-    local options="-h --help -v --version -l --list -s --search --history --recent --favorites -e --edit -d --delete --completion"
+    local options="-h --help -v --version --check-update --update -l --list -s --search --history --recent --favorites -e --edit -d --delete --completion"
 
     if [[ $cword -eq 1 ]]; then
         local aliases=$(just __complete 2>/dev/null | cut -f1)
@@ -116,6 +118,8 @@ complete -c just -f
 # Options
 complete -c just -s h -l help -d 'Show this help menu'
 complete -c just -s v -l version -d 'Show version information'
+complete -c just -l check-update -d 'Check for a newer official release'
+complete -c just -l update -d 'Install a newer official release'
 complete -c just -s l -l list -d 'List all registered commands in a table'
 complete -c just -s s -l search -d 'Search saved commands interactively'
 complete -c just -l history -d 'Show command execution history'
@@ -137,6 +141,8 @@ const powershellCompletion = `Register-ArgumentCompleter -Native -CommandName @(
         @{ Text = '--help'; Desc = 'Show this help menu' }
         @{ Text = '-v'; Desc = 'Show version information' }
         @{ Text = '--version'; Desc = 'Show version information' }
+        @{ Text = '--check-update'; Desc = 'Check for a newer official release' }
+        @{ Text = '--update'; Desc = 'Install a newer official release' }
         @{ Text = '-l'; Desc = 'List all registered commands in a table' }
         @{ Text = '--list'; Desc = 'List all registered commands in a table' }
         @{ Text = '-s'; Desc = 'Search saved commands interactively' }
