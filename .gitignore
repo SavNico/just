@@ -11,3 +11,6 @@ dist/
 DS_Store
 
 build_releases.sh
+
+# Local ODD task tracking
+/odd/
