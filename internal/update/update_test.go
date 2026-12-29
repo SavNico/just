@@ -42,12 +42,22 @@ func archive(t *testing.T, windows bool, names ...string) []byte {
 		g := gzip.NewWriter(&b)
 		w := tar.NewWriter(g)
 		for _, name := range names {
-			if name == "symlink" {
-				must(w.WriteHeader(&tar.Header{Name: "just", Typeflag: tar.TypeSymlink, Linkname: "elsewhere"}))
+			body := "new"
+			switch name {
+			case "symlink", "metadata symlink":
+				target := "just"
+				if name == "metadata symlink" {
+					target = "._just"
+				}
+				must(w.WriteHeader(&tar.Header{Name: target, Typeflag: tar.TypeSymlink, Linkname: "elsewhere"}))
 				continue
+			case "._just":
+				body = strings.Repeat("m", 163) // AppleDouble sidecar in v0.1.7.
+			case "large metadata":
+				name, body = "._just", strings.Repeat("m", 4097)
 			}
-			must(w.WriteHeader(&tar.Header{Name: name, Size: 3}))
-			_, err := io.WriteString(w, "new")
+			must(w.WriteHeader(&tar.Header{Name: name, Size: int64(len(body))}))
+			_, err := io.WriteString(w, body)
 			must(err)
 		}
 		must(w.Close())
@@ -78,12 +88,13 @@ func TestUpdate(t *testing.T) {
 			good := archive(t, windows, binary)
 			name := "just_v0.10.0_" + tt.suffix
 			url := "https://github.com/SavNico/just/releases/download/v0.10.0/" + name
-			for _, tc := range []struct {
+			type scenario struct {
 				name, current string
 				data          []byte
 				requests      int
 				result, want  string
-			}{
+			}
+			cases := []scenario{
 				{"install", "0.9.9", good, 3, "v0.10.0", "new"},
 				{"check", "0.9.9", good, 1, "v0.10.0", "old"},
 				{"same", "0.10.0", good, 1, "", "old"},
@@ -94,7 +105,20 @@ func TestUpdate(t *testing.T) {
 				{"duplicate binary", "0.9.9", archive(t, windows, binary, binary), 3, "", "old"},
 				{"traversal", "0.9.9", archive(t, windows, "../"+binary), 3, "", "old"},
 				{"corrupt", "0.9.9", good[:len(good)-5], 3, "", "old"},
-			} {
+			}
+			if !windows {
+				cases = append(cases,
+					scenario{"AppleDouble", "0.9.9", archive(t, false, "._just", "just"), 3, "v0.10.0", "new"},
+					scenario{"duplicate metadata", "0.9.9", archive(t, false, "._just", "._just", "just"), 3, "", "old"},
+					scenario{"trailing metadata", "0.9.9", archive(t, false, "just", "._just"), 3, "", "old"},
+					scenario{"large metadata", "0.9.9", archive(t, false, "large metadata", "just"), 3, "", "old"},
+					scenario{"metadata symlink", "0.9.9", archive(t, false, "metadata symlink", "just"), 3, "", "old"},
+					scenario{"unrelated file", "0.9.9", archive(t, false, "._other", "just"), 3, "", "old"},
+					scenario{"unsafe path", "0.9.9", archive(t, false, "../._just", "just"), 3, "", "old"},
+					scenario{"metadata only", "0.9.9", archive(t, false, "._just"), 3, "", "old"},
+				)
+			}
+			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {
 					sum := sha256.Sum256(tc.data)
 					if tc.name == "wrong digest" {

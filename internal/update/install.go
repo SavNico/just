@@ -87,6 +87,11 @@ func extract(dst io.Writer, data []byte, windows bool) error {
 	bounded := &io.LimitedReader{R: gz, N: limit + 1}
 	tr := tar.NewReader(bounded)
 	h, err := tr.Next()
+	// The v0.1.7 tarballs include a 163-byte AppleDouble sidecar. Next
+	// discards its contents; accept it only once, before the executable.
+	if err == nil && h.Name == "._just" && h.Typeflag == tar.TypeReg && h.Size > 0 && h.Size <= 4<<10 {
+		h, err = tr.Next()
+	}
 	if err != nil || h.Name != "just" || h.Typeflag != tar.TypeReg || h.Size <= 0 || h.Size > limit {
 		return errors.New("expected one regular just in tarball")
 	}
